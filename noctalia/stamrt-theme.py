@@ -58,7 +58,7 @@ def read_gtk_defines(path):
         text = handle.read()
 
     defines = dict(
-        re.findall(r"@define-color\s+([\w-]+)\s+(#[0-9a-fA-F]{3,8})", text)
+        re.findall(r"@define-color\s+([\w-]+)\s+(@?[\w-]+|#[0-9a-fA-F]{3,8})", text)
     )
 
     # Second pass: replace @name references with the literal they point at.
@@ -127,14 +127,18 @@ def build(addon_dir=None):
     gtk = read_gtk_defines(GTK) or read_gtk_defines(GTK4)
     wal = read_wal()
 
-    def pick(gtk_name, wal_name):
-        return gtk.get(gtk_name) or wal.get(wal_name) or None
+    def pick(gtk_name, wal_name, fallback_key=None):
+        val = gtk.get(gtk_name) or wal.get(wal_name)
+        if not val and fallback_key:
+            return FALLBACK.get(fallback_key)
+        return val
 
-    bg = pick("window_bg_color", "color0")
-    tile = pick("card_bg_color", "color7")
-    text = pick("window_fg_color", "color15")
-    accent = pick("accent_bg_color", "color3")
-    accent_on = pick("accent_fg_color", None)
+    bg = pick("window_bg_color", "color0", "bg")
+    bg_deep = pick("view_bg_color", "color0") or bg
+    tile = pick("card_bg_color", "color7", "tile")
+    text = pick("window_fg_color", "color15", "text")
+    accent = pick("accent_bg_color", "color3", "accent")
+    accent_on = pick("accent_fg_color", None, "accent-on")
 
     # Noctalia's GTK export has one elevation level, so the hover, border and
     # muted roles are derived from it rather than read.
@@ -148,7 +152,7 @@ def build(addon_dir=None):
 
     values = {
         "bg": bg,
-        "bg-deep": pick("view_bg_color", "color0"),
+        "bg-deep": bg_deep,
         "tile": tile,
         "tile-hover": tile_hover,
         "border": mix(tile, text, 0.07),
@@ -156,7 +160,7 @@ def build(addon_dir=None):
         "muted": muted,
         "accent": accent,
         "accent-on": accent_on,
-        "danger": pick("destructive_bg_color", None),
+        "danger": pick("destructive_bg_color", None, "danger"),
     }
 
     resolved = {key: value or FALLBACK.get(key, "#888888") for key, value in values.items()}
@@ -204,26 +208,56 @@ def build(addon_dir=None):
 
 
 def copy_wallpaper(addon_dir, wallpaper):
-    """Copy the wallpaper into the add-on and return its relative CSS url.
-
-    A moz-extension page cannot load file:// images, so the file has to sit
-    inside the extension. The mtime is folded into the url as a cache-buster,
-    because an add-on's own files are cached aggressively.
-    """
+    """Copy the wallpaper into the add-on, remove stale wallpapers, and return relative CSS url."""
     if not wallpaper:
+        for entry in os.listdir(addon_dir):
+            if entry.startswith("wallpaper."):
+                try:
+                    os.remove(os.path.join(addon_dir, entry))
+                except OSError:
+                    pass
         return "none"
 
-    destination = os.path.join(addon_dir, "wallpaper" + os.path.splitext(wallpaper)[1].lower())
+    ext = os.path.splitext(wallpaper)[1].lower()
+    target_filename = f"wallpaper{ext}"
+    destination = os.path.join(addon_dir, target_filename)
+
+    # Clean up older wallpaper files with different extensions
+    for entry in os.listdir(addon_dir):
+        if entry.startswith("wallpaper.") and entry != target_filename:
+            try:
+                os.remove(os.path.join(addon_dir, entry))
+            except OSError:
+                pass
+
     try:
         if os.path.exists(destination) and os.path.getmtime(destination) == os.path.getmtime(wallpaper):
             pass
         else:
             shutil.copyfile(wallpaper, destination)
+            shutil.copystat(wallpaper, destination)
     except OSError:
         return "none"
 
     stamp = int(os.path.getmtime(destination))
-    return f'url("wallpaper{os.path.splitext(wallpaper)[1].lower()}?v={stamp}")'
+    return f'url("{target_filename}?v={stamp}")'
+
+
+def pack_addon(addon_dir, out_path):
+    """Package addon_dir into out_path (.xpi archive)."""
+    import zipfile
+    os.makedirs(os.path.dirname(out_path), exist_ok=True)
+    tmp_out = f"{out_path}.tmp"
+    with zipfile.ZipFile(tmp_out, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        for root, _, files in os.walk(addon_dir):
+            for file in files:
+                if file.endswith(".tmp") or file.endswith(".xpi"):
+                    continue
+                full_path = os.path.join(root, file)
+                rel_path = os.path.relpath(full_path, addon_dir)
+                zf.write(full_path, rel_path)
+    os.replace(tmp_out, out_path)
+    print(f"packaged: {out_path}")
 
 
 def write(path, content):
@@ -242,6 +276,11 @@ def main():
         metavar="DIR",
         help="also write DIR/theme.css with the wallpaper copied inside it",
     )
+    parser.add_argument(
+        "--pack",
+        action="store_true",
+        help="also package addons/stamrt-firefox.xpi after writing addon theme",
+    )
     parser.add_argument("--stdout", action="store_true", help="print the CSS instead of writing it")
     args = parser.parse_args()
 
@@ -254,6 +293,9 @@ def main():
     if args.addon:
         addon_dir = os.path.abspath(args.addon)
         write(os.path.join(addon_dir, "theme.css"), build(addon_dir=addon_dir))
+        if args.pack:
+            out = os.path.join(os.path.dirname(addon_dir), "stamrt-firefox.xpi")
+            pack_addon(addon_dir, out)
 
 
 if __name__ == "__main__":

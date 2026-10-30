@@ -142,7 +142,7 @@ function renderSettingsRow(site) {
   const actions = document.createElement("div");
   actions.className = "row-actions";
   actions.append(
-    button("Edit", "remove", () => {
+    button("Edit", "save", () => {
       editingId = site.id;
       refresh();
     }),

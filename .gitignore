@@ -1,0 +1,14 @@
+# Bytecode and caches
+__pycache__/
+*.pyc
+
+# Packaging & build outputs
+*.xpi
+*.tmp
+
+# Dynamic addon & theme state
+addons/firefox/wallpaper.*
+
+# AI state
+.ai/
+llm.md

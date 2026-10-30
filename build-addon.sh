@@ -22,9 +22,9 @@ done
 
 echo "add-on ready: $addon"
 
-if [[ "${1:-}" == "--zip" ]]; then
+if [[ "${1:-}" == "--zip" || "${1:-}" == "--pack" ]]; then
     out="$root/addons/stamrt-firefox.xpi"
     rm -f "$out"
-    (cd "$addon" && zip -qr "$out" . -x '*.tmp')
+    (cd "$addon" && zip -qr "$out" . -x '*.tmp' -x '*.xpi')
     echo "packaged: $out"
 fi
