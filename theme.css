@@ -8,26 +8,17 @@
 
   --bg: #000000;
   --bg-deep: #000000;
-  --tile: #131313;
-  --tile-hover: #2c2c2c;
-  --border: #212121;
-  --text: #e2e2e2;
-  --muted: #8c8c8c;
-  --accent: #ffb86a;
-  --accent-on: #492900;
-  --danger: #ffb4ab;
+  --tile: #071414;
+  --tile-hover: #232f2f;
+  --border: #172424;
+  --text: #f2f3f3;
+  --muted: #969797;
+  --accent: #67e4d7;
+  --accent-on: #182523;
+  --danger: #fd4663;
   --scrim: rgba(0, 0, 0, 0.6);
 
   --wallpaper: none;
-  --accent-veil: rgba(255, 184, 106, 0.16);
+  --accent-veil: rgba(103, 228, 215, 0.16);
   --shade: rgba(0, 0, 0, 0.55);
-
-  /* Pywalfox palette — the same slots Firefox is themed from. */
-  --wal-color0: #000000;
-  --wal-color3: #ffb86a;
-  --wal-color5: #becc9c;
-  --wal-color7: #282828;
-  --wal-color10: #ffb86a;
-  --wal-color13: #e0c1a3;
-  --wal-color15: #e2e2e2;
 }

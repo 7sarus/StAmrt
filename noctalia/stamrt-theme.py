@@ -2,28 +2,15 @@
 """
 stamrt-theme — feed StAmrt's start page the colours Noctalia is currently using.
 
-Reads three files Noctalia rewrites itself on every wallpaper / theme-mode change:
+Reads two files Noctalia writes on wallpaper / theme-mode changes:
+  ~/.config/gtk-3.0/noctalia.css         Material 3 roles as GTK @define-color
+  ~/.local/state/noctalia/settings.toml  active wallpaper path
 
-  ~/.config/gtk-3.0/noctalia.css   the Material 3 roles as GTK @define-color
-  ~/.cache/wal/colors.json         the 16-slot palette Noctalia hands to
-                                   pywalfox, i.e. what Firefox itself wears
-  ~/.local/state/noctalia/settings.toml
-                                   the active wallpaper, so the page can show
-                                   it behind an accent-tinted veil
-
-Writes theme.css next to this script. Wired into
-~/.config/noctalia/hooks.toml as `colors_changed`.
-
-The Firefox add-on under addons/firefox/ cannot load file:// images, so with
-`--addon <dir>` the wallpaper is copied into that directory and referenced
-relatively instead.
-
-The page falls back to its built-in dark palette if this never runs, so the
-start page still looks right on a machine without Noctalia.
+Writes theme.css next to the project root, and optionally a copy under
+`--addon <dir>` with the wallpaper copied next to it for extension builds.
 """
 
 import argparse
-import json
 import os
 import re
 import shutil
@@ -32,11 +19,10 @@ import tomllib
 
 GTK = os.path.expanduser("~/.config/gtk-3.0/noctalia.css")
 GTK4 = os.path.expanduser("~/.config/gtk-4.0/noctalia.css")
-WAL = os.path.expanduser("~/.cache/wal/colors.json")
 SETTINGS = os.path.expanduser("~/.local/state/noctalia/settings.toml")
 OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "theme.css")
+HEX_RE = re.compile(r"^#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{3})$")
 
-# Used when Noctalia has not written its files yet.
 FALLBACK = {
     "bg": "#14161a",
     "tile": "#1e2126",
@@ -50,6 +36,22 @@ FALLBACK = {
 }
 
 
+def is_hex(value):
+    return bool(HEX_RE.fullmatch((value or "").strip()))
+
+
+def channels(value):
+    body = value.strip().lstrip("#")
+    if len(body) == 3:
+        body = "".join(c * 2 for c in body)
+    return [int(body[i : i + 2], 16) for i in (0, 2, 4)]
+
+
+def is_light(hex_color):
+    r, g, b = channels(hex_color)
+    return (0.2126 * r + 0.7152 * g + 0.0722 * b) >= 128.0
+
+
 def read_gtk_defines(path):
     """Return {'accent_bg_color': '#fff', ...}, resolving @other_color refs."""
     if not os.path.exists(path):
@@ -61,7 +63,6 @@ def read_gtk_defines(path):
         re.findall(r"@define-color\s+([\w-]+)\s+(@?[\w-]+|#[0-9a-fA-F]{3,8})", text)
     )
 
-    # Second pass: replace @name references with the literal they point at.
     for _ in range(5):
         unresolved = False
         for key, value in list(defines.items()):
@@ -75,96 +76,79 @@ def read_gtk_defines(path):
     return defines
 
 
-def read_wal():
-    if not os.path.exists(WAL):
-        return {}
-    try:
-        with open(WAL, encoding="utf-8") as handle:
-            return json.load(handle).get("colors", {})
-    except (json.JSONDecodeError, OSError):
-        return {}
-
-
-def read_wallpaper():
-    """Active wallpaper path, or None when Noctalia has none / it is gone."""
-    if not os.path.exists(SETTINGS):
+def read_wallpaper(settings_path=SETTINGS):
+    """Active wallpaper path, or None when Noctalia has none / it is missing."""
+    if not os.path.exists(settings_path):
         return None
     try:
-        with open(SETTINGS, "rb") as handle:
+        with open(settings_path, "rb") as handle:
             data = tomllib.load(handle)
     except (tomllib.TOMLDecodeError, OSError):
         return None
 
     wallpaper = data.get("wallpaper", {})
-    path = wallpaper.get("default", {}).get("path")
-    if not path or not os.path.exists(path):
-        return None
-    return path
+    candidates = [
+        wallpaper.get("default", {}).get("path"),
+        wallpaper.get("last", {}).get("path"),
+    ]
+    for mon in (wallpaper.get("monitors") or {}).values():
+        if isinstance(mon, dict):
+            candidates.append(mon.get("path"))
+    for path in candidates:
+        if path and os.path.exists(path):
+            return path
+    return None
 
 
 def hex_to_rgba(value, alpha):
-    value = value.lstrip("#")
-    if len(value) == 3:
-        value = "".join(c * 2 for c in value)
-    r, g, b = (int(value[i : i + 2], 16) for i in (0, 2, 4))
+    r, g, b = channels(value)
     return f"rgba({r}, {g}, {b}, {alpha})"
 
 
 def mix(first, second, amount):
     """Blend two hex colours; amount 0 keeps `first`, 1 returns `second`."""
-    def channels(value):
-        value = value.lstrip("#")
-        if len(value) == 3:
-            value = "".join(c * 2 for c in value)
-        return [int(value[i : i + 2], 16) for i in (0, 2, 4)]
-
     a, b = channels(first), channels(second)
     blended = [round(x + (y - x) * amount) for x, y in zip(a, b)]
     return "#" + "".join(f"{c:02x}" for c in blended)
 
 
-def build(addon_dir=None):
-    gtk = read_gtk_defines(GTK) or read_gtk_defines(GTK4)
-    wal = read_wal()
+def resolve_palette(gtk_path=GTK, gtk4_path=GTK4):
+    gtk = read_gtk_defines(gtk_path) or read_gtk_defines(gtk4_path)
 
-    def pick(gtk_name, wal_name, fallback_key=None):
-        val = gtk.get(gtk_name) or wal.get(wal_name)
-        if not val and fallback_key:
-            return FALLBACK.get(fallback_key)
-        return val
+    def pick(gtk_name, fallback_key):
+        val = gtk.get(gtk_name)
+        return val if is_hex(val) else FALLBACK[fallback_key]
 
-    bg = pick("window_bg_color", "color0", "bg")
-    bg_deep = pick("view_bg_color", "color0") or bg
-    tile = pick("card_bg_color", "color7", "tile")
-    text = pick("window_fg_color", "color15", "text")
-    accent = pick("accent_bg_color", "color3", "accent")
-    accent_on = pick("accent_fg_color", None, "accent-on")
+    bg = pick("window_bg_color", "bg")
+    view_bg = gtk.get("view_bg_color")
+    bg_deep = view_bg if is_hex(view_bg) else bg
+    tile = pick("card_bg_color", "tile")
+    text = pick("window_fg_color", "text")
+    accent = pick("accent_bg_color", "accent")
 
-    # Noctalia's GTK export has one elevation level, so the hover, border and
-    # muted roles are derived from it rather than read.
-    headerbar = pick("headerbar_bg_color", None)
+    headerbar = gtk.get("headerbar_bg_color")
     tile_hover = (
         headerbar
-        if headerbar and headerbar.lower() != tile.lower()
+        if is_hex(headerbar) and headerbar.lower() != tile.lower()
         else mix(tile, text, 0.12)
     )
-    muted = mix(text, bg, 0.38)
 
-    values = {
+    return {
         "bg": bg,
         "bg-deep": bg_deep,
         "tile": tile,
         "tile-hover": tile_hover,
         "border": mix(tile, text, 0.07),
         "text": text,
-        "muted": muted,
+        "muted": mix(text, bg, 0.38),
         "accent": accent,
-        "accent-on": accent_on,
-        "danger": pick("destructive_bg_color", None, "danger"),
+        "accent-on": pick("accent_fg_color", "accent-on"),
+        "danger": pick("destructive_bg_color", "danger"),
     }
 
-    resolved = {key: value or FALLBACK.get(key, "#888888") for key, value in values.items()}
 
+def render_css(resolved, wallpaper_ref):
+    scheme = "light" if is_light(resolved["bg"]) else "dark"
     lines = [
         "/*",
         " * Generated by noctalia/stamrt-theme.py — do not edit by hand.",
@@ -172,7 +156,7 @@ def build(addon_dir=None):
         " */",
         "",
         ":root {",
-        '  color-scheme: dark;',
+        f"  color-scheme: {scheme};",
         "",
     ]
 
@@ -181,28 +165,9 @@ def build(addon_dir=None):
 
     lines.append(f"  --scrim: {hex_to_rgba(resolved['bg-deep'], 0.6)};")
     lines.append("")
-
-    # Wallpaper shown behind an accent-tinted veil, so the page picks up the
-    # desktop without losing contrast for the tiles.
-    wallpaper = read_wallpaper()
-    if addon_dir:
-        reference = copy_wallpaper(addon_dir, wallpaper)
-    elif wallpaper:
-        reference = f'url("file://{wallpaper}")'
-    else:
-        reference = "none"
-
-    lines.append(f"  --wallpaper: {reference};")
+    lines.append(f"  --wallpaper: {wallpaper_ref};")
     lines.append(f"  --accent-veil: {hex_to_rgba(resolved['accent'], 0.16)};")
     lines.append(f"  --shade: {hex_to_rgba(resolved['bg-deep'], 0.55)};")
-    lines.append("")
-    lines.append("  /* Pywalfox palette — the same slots Firefox is themed from. */")
-
-    for slot in range(16):
-        value = wal.get(f"color{slot}")
-        if value:
-            lines.append(f"  --wal-color{slot}: {value};")
-
     lines.append("}")
     return "\n".join(lines) + "\n"
 
@@ -222,7 +187,6 @@ def copy_wallpaper(addon_dir, wallpaper):
     target_filename = f"wallpaper{ext}"
     destination = os.path.join(addon_dir, target_filename)
 
-    # Clean up older wallpaper files with different extensions
     for entry in os.listdir(addon_dir):
         if entry.startswith("wallpaper.") and entry != target_filename:
             try:
@@ -231,9 +195,7 @@ def copy_wallpaper(addon_dir, wallpaper):
                 pass
 
     try:
-        if os.path.exists(destination) and os.path.getmtime(destination) == os.path.getmtime(wallpaper):
-            pass
-        else:
+        if not (os.path.exists(destination) and os.path.getmtime(destination) == os.path.getmtime(wallpaper)):
             shutil.copyfile(wallpaper, destination)
             shutil.copystat(wallpaper, destination)
     except OSError:
@@ -246,6 +208,7 @@ def copy_wallpaper(addon_dir, wallpaper):
 def pack_addon(addon_dir, out_path):
     """Package addon_dir into out_path (.xpi archive)."""
     import zipfile
+
     os.makedirs(os.path.dirname(out_path), exist_ok=True)
     tmp_out = f"{out_path}.tmp"
     with zipfile.ZipFile(tmp_out, "w", compression=zipfile.ZIP_DEFLATED) as zf:
@@ -262,7 +225,6 @@ def pack_addon(addon_dir, out_path):
 
 def write(path, content):
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    # Write-then-rename so an interrupted run cannot leave a half-written file.
     tmp = f"{path}.tmp"
     with open(tmp, "w", encoding="utf-8") as handle:
         handle.write(content)
@@ -284,15 +246,21 @@ def main():
     parser.add_argument("--stdout", action="store_true", help="print the CSS instead of writing it")
     args = parser.parse_args()
 
+    palette = resolve_palette()
+    wallpaper = read_wallpaper()
+    root_ref = f'url("file://{wallpaper}")' if wallpaper else "none"
+    root_css = render_css(palette, root_ref)
+
     if args.stdout:
-        sys.stdout.write(build())
+        sys.stdout.write(root_css)
         return
 
-    write(OUT, build())
+    write(OUT, root_css)
 
     if args.addon:
         addon_dir = os.path.abspath(args.addon)
-        write(os.path.join(addon_dir, "theme.css"), build(addon_dir=addon_dir))
+        addon_ref = copy_wallpaper(addon_dir, wallpaper)
+        write(os.path.join(addon_dir, "theme.css"), render_css(palette, addon_ref))
         if args.pack:
             out = os.path.join(os.path.dirname(addon_dir), "stamrt-firefox.xpi")
             pack_addon(addon_dir, out)

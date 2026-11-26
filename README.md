@@ -1,2 +1,2 @@
 # StAmrt
-A very basic start page for all browsers out there
+A minimalist start page synced with Noctalia desktop colors and wallpaper.
