@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>StAmrt - a simple start page</title>
     <link rel="stylesheet" href="style.css">
     <!-- Written by noctalia/stamrt-theme.py on Noctalia's colors_changed hook. -->
@@ -15,7 +16,11 @@
         </svg>
     </button>
 
-    <ul id="links"></ul>
+    <main>
+        <nav aria-label="Bookmarks">
+            <ul id="links"></ul>
+        </nav>
+    </main>
 
     <dialog id="settings-dialog" aria-labelledby="settings-title">
         <form method="dialog">

@@ -10,8 +10,7 @@
   --accent-on: #0d1117;
   --danger: #ff6b6b;
   --scrim: rgba(0, 0, 0, 0.6);
-  /* theme.css, generated from the Noctalia palette, replaces all of the above
-     plus these three. Without Noctalia the page falls back to this palette. */
+  /* theme.css replaces these defaults and the three wallpaper variables below. */
   --wallpaper: none;
   --accent-veil: rgba(106, 169, 255, 0.16);
   --shade: rgba(0, 0, 0, 0.55);
@@ -23,46 +22,48 @@
 
 body {
   position: relative;
-  margin: 0;
+  display: grid;
+  place-items: center;
   min-height: 100vh;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  margin: 0;
+  padding: 2rem 1rem;
+  color: var(--text);
   background-color: var(--bg);
   background-image:
     linear-gradient(var(--accent-veil), var(--accent-veil)),
     linear-gradient(var(--shade), var(--shade)),
     var(--wallpaper);
-  background-size: cover;
   background-position: center;
-  background-attachment: fixed;
   background-repeat: no-repeat;
-  color: var(--text);
+  background-size: cover;
+  background-attachment: fixed;
   font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
-  padding: 2rem 1rem;
+}
+
+main {
+  width: 100%;
+  max-width: 640px;
 }
 
 #links {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  width: 100%;
-  max-width: 640px;
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
   gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
-a {
+#links a {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 0.7rem;
   padding: 1.25rem 1rem;
-  background: var(--tile);
   border: 1px solid var(--border);
   border-radius: 10px;
   color: var(--text);
+  background: var(--tile);
   font-size: 1.25rem;
   font-weight: 600;
   text-align: center;
@@ -71,100 +72,79 @@ a {
   transition: background 120ms ease, border-color 120ms ease, transform 120ms ease;
 }
 
-a:hover,
-a:focus-visible {
-  background: var(--tile-hover);
+#links a:hover,
+#links a:focus-visible {
+  transform: translateY(-2px);
   border-color: var(--accent);
   color: var(--accent);
-  transform: translateY(-2px);
+  background: var(--tile-hover);
 }
 
-a:focus-visible {
+#links a:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 
-/* favicons */
 .icon {
   position: relative;
   display: grid;
+  flex: 0 0 28px;
   place-items: center;
   width: 28px;
   height: 28px;
-  flex-shrink: 0;
-  border-radius: 6px;
   overflow: hidden;
+  border-radius: 6px;
 }
 
 .icon img {
   width: 24px;
   height: 24px;
-  object-fit: contain;
   border-radius: 4px;
+  object-fit: contain;
 }
 
 .icon-letter {
+  display: grid;
   width: 100%;
   height: 100%;
-  display: grid;
   place-items: center;
-  background: var(--tile-hover);
   color: var(--muted);
+  background: var(--tile-hover);
   font-size: 0.95rem;
   font-weight: 700;
   text-transform: lowercase;
 }
 
-.settings-name {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  min-width: 0;
-}
-
-.settings-name .icon {
-  width: 20px;
-  height: 20px;
-}
-
-.settings-name .icon img {
-  width: 16px;
-  height: 16px;
-}
-
-/* settings gear */
 .gear {
   position: fixed;
   top: 1rem;
   right: 1rem;
   display: grid;
-  place-items: center;
   width: 44px;
   height: 44px;
   padding: 0;
-  background: var(--tile);
+  place-items: center;
   border: 1px solid var(--border);
   border-radius: 50%;
   color: var(--muted);
+  background: var(--tile);
   cursor: pointer;
   transition: color 120ms ease, border-color 120ms ease;
 }
 
 .gear:hover,
 .gear:focus-visible {
-  color: var(--accent);
   border-color: var(--accent);
-  outline: none;
+  color: var(--accent);
 }
 
-/* settings dialog */
 #settings-dialog {
   width: min(460px, calc(100vw - 2rem));
   padding: 1.25rem;
-  background: var(--tile);
-  color: var(--text);
   border: 1px solid var(--border);
   border-radius: 12px;
+  color: var(--text);
+  background: var(--tile);
 }
 
 #settings-dialog::backdrop {
@@ -183,13 +163,20 @@ a:focus-visible {
   font-size: 1.1rem;
 }
 
-.close {
-  background: none;
-  border: 0;
+.close,
+.remove,
+.save {
+  border: 1px solid var(--border);
+  border-radius: 6px;
   color: var(--muted);
+  background: none;
+  cursor: pointer;
+}
+
+.close {
+  border: 0;
   font-size: 1.6rem;
   line-height: 1;
-  cursor: pointer;
 }
 
 .close:hover {
@@ -197,12 +184,12 @@ a:focus-visible {
 }
 
 .settings-list {
-  list-style: none;
+  max-height: 40vh;
   margin: 0 0 1.25rem;
   padding: 0;
-  max-height: 40vh;
   overflow-y: auto;
   border-top: 1px solid var(--border);
+  list-style: none;
 }
 
 .settings-list li {
@@ -215,46 +202,47 @@ a:focus-visible {
 }
 
 .settings-name {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.6rem;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.remove {
-  background: none;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  color: var(--muted);
+.settings-name .icon {
+  flex: 0 0 20px;
+  width: 20px;
+  height: 20px;
+}
+
+.settings-name .icon img {
+  width: 16px;
+  height: 16px;
+}
+
+.remove,
+.save {
   padding: 0.25rem 0.6rem;
   font-size: 0.85rem;
-  cursor: pointer;
 }
 
 .remove:hover {
-  color: var(--danger);
   border-color: var(--danger);
-}
-
-.save {
-  background: none;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  color: var(--muted);
-  padding: 0.25rem 0.6rem;
-  font-size: 0.85rem;
-  cursor: pointer;
+  color: var(--danger);
 }
 
 .save:hover {
+  border-color: var(--accent);
   color: var(--accent-on);
   background: var(--accent);
-  border-color: var(--accent);
 }
 
 .row-actions {
   display: flex;
-  gap: 0.4rem;
   flex-shrink: 0;
+  gap: 0.4rem;
 }
 
 .settings-list li.editing {
@@ -263,12 +251,13 @@ a:focus-visible {
 }
 
 .edit-name,
-.edit-url {
-  background: var(--bg);
+.edit-url,
+.field input {
+  padding: 0.5rem;
   border: 1px solid var(--border);
   border-radius: 6px;
   color: var(--text);
-  padding: 0.4rem 0.5rem;
+  background: var(--bg);
   font: inherit;
 }
 
@@ -282,9 +271,10 @@ a:focus-visible {
 }
 
 .edit-name:focus-visible,
-.edit-url:focus-visible {
-  outline: none;
+.edit-url:focus-visible,
+.field input:focus-visible {
   border-color: var(--accent);
+  outline: none;
 }
 
 .add-form {
@@ -296,38 +286,24 @@ a:focus-visible {
 
 .field {
   display: flex;
+  flex: 1 1 8rem;
   flex-direction: column;
   gap: 0.3rem;
-  flex: 1 1 8rem;
 }
 
 .field span {
-  font-size: 0.75rem;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
   color: var(--muted);
-}
-
-.field input {
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  color: var(--text);
-  padding: 0.5rem;
-  font: inherit;
-}
-
-.field input:focus-visible {
-  outline: none;
-  border-color: var(--accent);
+  font-size: 0.75rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }
 
 .primary {
-  background: var(--accent);
+  padding: 0.55rem 1.1rem;
   border: 0;
   border-radius: 6px;
   color: var(--accent-on);
-  padding: 0.55rem 1.1rem;
+  background: var(--accent);
   font-weight: 700;
   cursor: pointer;
 }
