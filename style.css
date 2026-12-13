@@ -103,6 +103,11 @@ main {
   object-fit: contain;
 }
 
+#links .icon img {
+  padding: 2px;
+  background: #fff;
+}
+
 .icon-letter {
   display: grid;
   width: 100%;

@@ -30,6 +30,9 @@ function iconSources(site) {
   if (!host.includes(".")) return [];
 
   return [
+    ...(host === "mail.google.com"
+      ? ["https://www.gstatic.com/images/branding/product/1x/gmail_2020q4_32dp.png"]
+      : []),
     `https://icons.duckduckgo.com/ip3/${host}.ico`,
     `https://www.google.com/s2/favicons?domain=${encodeURIComponent(host)}&sz=64`,
   ];
