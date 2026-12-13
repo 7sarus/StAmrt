@@ -1,17 +1,14 @@
 # StAmrt
 
-A minimalist, customizable start page with optional Noctalia theming and a Firefox new-tab add-on.
+StAmrt is a customizable browser start page for your bookmarks. It supports favicons, Noctalia colors and wallpaper, and an optional Firefox new-tab extension.
 
-[Open the live site](https://7sarus.github.io/StAmrt/)
+[Open the live start page](https://7sarus.github.io/StAmrt/)
 
 ![StAmrt start page](screenshot.png)
 
-## Features
+## Add your links
 
-- Add, edit, and remove bookmark tiles; changes are saved in the browser.
-- Uses favicons when available and falls back to the site's first letter.
-- Syncs colors and wallpaper from Noctalia with the included theme generator.
-- Optional Firefox add-on uses the same page as the new-tab screen.
+Open Settings to add, edit, or remove bookmark tiles. StAmrt saves links in the current browser profile and shows each site's favicon when available. If a site has no favicon, its tile uses the first letter of its name.
 
 ## Run locally
 
@@ -23,23 +20,25 @@ python3 -m http.server 8000
 
 Open [http://localhost:8000](http://localhost:8000).
 
-## Noctalia theme
+## Use Noctalia colors and wallpaper
 
-Run the generator to write `theme.css` from the current Noctalia palette and wallpaper:
+Generate `theme.css` from your current Noctalia colors and wallpaper:
 
 ```sh
 ./noctalia/stamrt-theme.py
 ```
 
-## Firefox add-on
+Run the script from Noctalia's `colors_changed` hook to refresh the theme when its colors change.
 
-Build an unpacked add-on in `addons/firefox/`:
+## Set up the Firefox new-tab page
+
+Build the add-on files in `addons/firefox/`:
 
 ```sh
 ./build-addon.sh
 ```
 
-Load `addons/firefox/manifest.json` from `about:debugging` → **This Firefox** → **Load Temporary Add-on**. To also create `addons/stamrt-firefox.xpi`, run `./build-addon.sh --pack`.
+In Firefox, open `about:debugging`, choose **This Firefox**, then **Load Temporary Add-on** and select `addons/firefox/manifest.json`. To create `addons/stamrt-firefox.xpi`, run `./build-addon.sh --pack`.
 
 ## Tests
 
