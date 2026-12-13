@@ -7,16 +7,19 @@
 // Swapping this file is all that is needed to run the same UI in both places.
 
 const DB_KEY = "stamrt.sites";
+const MIGRATED_KEY = "stamrt.removed-defaults-v1";
+const REMOVED_DEFAULTS = [
+  ["odinproject", "https://www.theodinproject.com"],
+  ["mobilism", "https://mobilism.com"],
+];
 
 const DEFAULT_SITES = [
   ["gmail", "https://mail.google.com"],
   ["goodreads", "https://goodreads.com"],
   ["github", "https://github.com"],
-  ["odinproject", "https://www.theodinproject.com"],
   ["youtube", "https://youtube.com"],
   ["reddit", "https://reddit.com"],
   ["hardcover", "https://hardcover.app"],
-  ["mobilism", "https://mobilism.com"],
 ];
 
 const ext = typeof browser !== "undefined" ? browser.storage?.local : null;
@@ -52,7 +55,20 @@ const db = {
 
   async getAll() {
     const stored = await this.read();
-    if (stored) return stored;
+    if (stored) {
+      const migrated = ext
+        ? (await ext.get(MIGRATED_KEY))[MIGRATED_KEY]
+        : localStorage.getItem(MIGRATED_KEY);
+      if (migrated) return stored;
+
+      const sites = stored.filter(
+        (site) => !REMOVED_DEFAULTS.some(([name, url]) => site.name === name && site.url === url)
+      );
+      if (sites.length !== stored.length) await this.write(sites);
+      if (ext) await ext.set({ [MIGRATED_KEY]: true });
+      else localStorage.setItem(MIGRATED_KEY, "1");
+      return sites;
+    }
     const seeded = db.seed();
     await db.write(seeded);
     return seeded;
