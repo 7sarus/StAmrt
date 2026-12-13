@@ -33,6 +33,9 @@ function iconSources(site) {
     ...(host === "mail.google.com"
       ? ["https://www.gstatic.com/images/branding/product/1x/gmail_2020q4_32dp.png"]
       : []),
+    ...(host === "deepseek.com" || host.endsWith(".deepseek.com")
+      ? ["https://www.deepseek.com/favicon.ico"]
+      : []),
     `https://icons.duckduckgo.com/ip3/${host}.ico`,
     `https://www.google.com/s2/favicons?domain=${encodeURIComponent(host)}&sz=64`,
   ];
