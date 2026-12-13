@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "StAmrt",
   "version": "1.0.0",
-  "description": "A start page that wears your Noctalia colours, your wallpaper and the pywalfox palette Firefox is themed from.",
+  "description": "A customizable new-tab start page with bookmark tiles, favicons, and optional Noctalia colors and wallpaper.",
   "author": "7sarus",
   "homepage_url": "https://github.com/7sarus/StAmrt",
 
