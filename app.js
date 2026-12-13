@@ -52,9 +52,13 @@ function makeIcon(site) {
   img.alt = "";
   img.loading = "lazy";
   img.referrerPolicy = "no-referrer";
+  img.style.visibility = "hidden";
 
   let index = 0;
-  img.addEventListener("load", () => box.replaceChildren(img));
+  img.addEventListener("load", () => {
+    img.style.visibility = "visible";
+    box.replaceChildren(img);
+  });
   img.addEventListener("error", () => {
     index += 1;
     if (index < sources.length) {
@@ -63,6 +67,7 @@ function makeIcon(site) {
       box.replaceChildren(letter);
     }
   });
+  box.append(img);
   img.src = sources[0];
 
   return box;
